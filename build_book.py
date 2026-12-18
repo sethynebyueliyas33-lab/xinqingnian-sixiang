@@ -12,10 +12,11 @@ from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph,
                                 Spacer, PageBreak, KeepTogether, NextPageTemplate)
 from reportlab.platypus.tableofcontents import TableOfContents
 
-SRC = os.path.expanduser('~/workspace/your_files/新青年思想/研读笔记.md')
-OUT = os.path.expanduser('~/workspace/your_files/新青年思想/新青年思想·研读笔记.pdf')
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SRC = os.environ.get('XQ_SRC', os.path.join(ROOT, '研读笔记.md'))
+OUT = os.environ.get('XQ_OUT', os.path.join(ROOT, '新青年思想·研读笔记.pdf'))
 
-FD = os.path.expanduser('~/workspace/xinyouth-book/fonts')
+FD = os.environ.get('XQ_FONT_DIR', os.path.join(ROOT, 'fonts'))
 pdfmetrics.registerFont(TTFont('Serif', f'{FD}/NotoSerifSC-400.ttf'))
 pdfmetrics.registerFont(TTFont('Serif-Bold', f'{FD}/NotoSerifSC-700.ttf'))
 pdfmetrics.registerFont(TTFont('Sans-Bold', f'{FD}/NotoSansSC-700.ttf'))

@@ -35,6 +35,16 @@
 
 `build_book.py`：把 `研读笔记.md` 排成书版 PDF（ReportLab，思源宋体/黑体）。
 
+运行：
+
+```bash
+pip install -r requirements.txt
+# 字体放 fonts/（NotoSerifSC-400/700.ttf、NotoSansSC-400/700.ttf），或用 XQ_FONT_DIR 指到已有字体目录
+python3 build_book.py
+```
+
+默认读仓根 `研读笔记.md`、输出仓根 `新青年思想·研读笔记.pdf`；可用环境变量 `XQ_SRC` / `XQ_OUT` / `XQ_FONT_DIR` 覆盖。
+
 ## 仿写
 
 仿选集体例写的两篇，放在 `仿写/`：

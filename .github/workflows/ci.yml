@@ -17,5 +17,8 @@ jobs:
 
       # Mechanical guard only: relative Markdown links must resolve.
       # Does not touch or judge the texts themselves.
+      - name: Unit-test the link checker
+        run: python3 -m unittest discover -s scripts
+
       - name: Check relative Markdown links
         run: python3 scripts/check_links.py

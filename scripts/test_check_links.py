@@ -24,6 +24,21 @@ class ExtractTargets(unittest.TestCase):
         self.assertEqual(check_links.extract_targets(text),
                          ["docs/a.md", "img/p.png"])
 
+    def test_single_quoted_and_paren_titles(self):
+        text = "[a](docs/a.md '标题') [b](docs/b.md (标题))"
+        self.assertEqual(check_links.extract_targets(text),
+                         ["docs/a.md", "docs/b.md"])
+
+    def test_code_spans_and_fences_are_not_links(self):
+        # Link syntax shown as an example inside code is not a link;
+        # counting it would report a broken link that no reader sees.
+        text = ("正文 [a](docs/a.md)，示例 `[x](gone.md)` 与 ``[y](also-gone.md)``。\n"
+                "```markdown\n[z](fenced-gone.md)\n```\n"
+                "~~~\n[w]: tilde-gone.md\n~~~\n"
+                "[r]: docs/r.md\n")
+        self.assertEqual(check_links.extract_targets(text),
+                         ["docs/a.md", "docs/r.md"])
+
     def test_external_forms(self):
         for url in ("https://example.com/x", "mailto:a@example.com",
                     "tel:+10000000000", "data:image/png;base64,AAAA",

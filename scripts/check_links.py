@@ -2,9 +2,13 @@
 """Check relative Markdown links across the repo (read-only).
 
 Every relative link in every .md file must resolve to a file inside
-the repo. External URLs are not fetched. Links that resolve outside
-the repo root (e.g. ../../releases, which GitHub resolves against the
-repository page) are reported as skipped, not broken.
+the repo. Covered forms: inline [text](target) / ![alt](target),
+reference definitions [id]: target, and raw HTML href=/src= targets
+(a renamed file referenced only from HTML would otherwise 404
+silently). External URLs (any scheme:, protocol-relative //host)
+are not fetched. Links that resolve outside the repo root (e.g.
+../../releases, which GitHub resolves against the repository page)
+are reported as skipped, not broken.
 
 Exit code 0 = no broken links; 1 = broken links found (each printed).
 """
@@ -15,34 +19,57 @@ import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINK_RE = re.compile(r"\]\((<[^>]+>|[^)\s]+)(?:\s+\"[^\"]*\")?\)")
+REF_RE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)", re.M)
+HTML_RE = re.compile(r"""<(?:a|img|link|source)\b[^>]*?\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 
 
-def main():
+def extract_targets(text):
+    """All link targets in a Markdown document, in source order."""
+    found = []
+    for m in LINK_RE.finditer(text):
+        found.append((m.start(), m.group(1).strip("<>")))
+    for m in REF_RE.finditer(text):
+        found.append((m.start(), m.group(1).strip("<>")))
+    for m in HTML_RE.finditer(text):
+        found.append((m.start(), m.group(1) if m.group(1) is not None else m.group(2)))
+    return [url for _, url in sorted(found)]
+
+
+def is_external(url):
+    return bool(SCHEME_RE.match(url)) or url.startswith("//") or url.startswith("#")
+
+
+def check(root):
     total = broken = skipped = 0
     problems = []
-    for dirpath, dirnames, filenames in os.walk(ROOT):
+    for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d != ".git"]
         for name in filenames:
             if not name.endswith(".md"):
                 continue
             path = os.path.join(dirpath, name)
             text = open(path, encoding="utf-8", errors="ignore").read()
-            for m in LINK_RE.finditer(text):
-                url = m.group(1).strip("<>")
-                if re.match(r"^[a-z][a-z0-9+.-]*://|^mailto:|^#", url):
+            for url in extract_targets(text):
+                if is_external(url):
                     continue
-                target = urllib.parse.unquote(url.split("#")[0])
+                target = urllib.parse.unquote(url.split("#")[0].split("?")[0])
                 if not target:
                     continue
                 total += 1
                 resolved = os.path.normpath(os.path.join(dirpath, target))
-                if os.path.commonpath([resolved, ROOT]) != ROOT:
+                if os.path.commonpath([resolved, root]) != root:
                     skipped += 1  # GitHub-relative (e.g. ../../releases)
                     continue
                 if not os.path.exists(resolved):
                     broken += 1
                     problems.append(
-                        f"{os.path.relpath(path, ROOT)} -> {url}")
+                        f"{os.path.relpath(path, root)} -> {url}")
+    return total, broken, skipped, problems
+
+
+def main():
+    total, broken, skipped, problems = check(ROOT)
     for p in problems:
         print(f"BROKEN {p}")
     print(f"{total} relative links, {broken} broken, "

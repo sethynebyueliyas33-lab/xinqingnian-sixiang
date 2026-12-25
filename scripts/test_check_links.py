@@ -39,6 +39,22 @@ class ExtractTargets(unittest.TestCase):
         self.assertEqual(check_links.extract_targets(text),
                          ["docs/a.md", "docs/r.md"])
 
+    def test_footnote_definition_is_not_a_reference(self):
+        # [^1]: note text -- the first word of the note is not a link
+        # target, but a real link inside the note still counts.
+        text = ("正文[^1][^2]。\n\n"
+                "[^1]: 这是脚注说明文字\n"
+                "[^2]: 见 [甲](docs/a.md)\n")
+        self.assertEqual(check_links.extract_targets(text), ["docs/a.md"])
+
+    def test_commented_out_links_are_not_links(self):
+        # HTML comments are already used as markers in the texts; a
+        # link commented out with them is invisible to readers.
+        text = ("<!-- 旧链接 [x](gone.md) <a href=\"also-gone.md\">y</a> -->\n"
+                "<!--\n[z]: ref-gone.md\n-->\n"
+                "[ok](docs/a.md)\n")
+        self.assertEqual(check_links.extract_targets(text), ["docs/a.md"])
+
     def test_external_forms(self):
         for url in ("https://example.com/x", "mailto:a@example.com",
                     "tel:+10000000000", "data:image/png;base64,AAAA",

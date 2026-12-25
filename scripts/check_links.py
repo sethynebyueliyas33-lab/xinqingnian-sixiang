@@ -6,7 +6,11 @@ the repo. Covered forms: inline [text](target) / ![alt](target),
 reference definitions [id]: target, and raw HTML href=/src= targets
 (a renamed file referenced only from HTML would otherwise 404
 silently). Link syntax inside fenced code blocks or inline code
-spans is an example, not a link, and is ignored. External URLs (any scheme:, protocol-relative //host)
+spans is an example, not a link, and is ignored; the same goes for
+link syntax inside HTML comments (commented out, so no reader sees
+it) and for footnote definitions ([^1]: note text is a footnote,
+not a reference definition -- though a real link inside the note
+still counts). External URLs (any scheme:, protocol-relative //host)
 are not fetched. Links that resolve outside the repo root (e.g.
 ../../releases, which GitHub resolves against the repository page)
 are reported as skipped, not broken.
@@ -21,26 +25,29 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINK_RE = re.compile(
     r"\]\((<[^>]+>|[^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\)")
-REF_RE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)", re.M)
+# (?!\^): [^1]: ... is a footnote definition, not a link reference.
+REF_RE = re.compile(r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(<[^>]+>|\S+)", re.M)
 HTML_RE = re.compile(r"""<(?:a|img|link|source)\b[^>]*?\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
 SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 FENCE_RE = re.compile(r"^([ ]{0,3})(`{3,}|~{3,})[^\n]*\n"
                       r"(?:.*?^\1\2[ ]*$|.*\Z)", re.M | re.S)
 CODE_SPAN_RE = re.compile(r"(`+)(?:(?!\1).)*?\1", re.S)
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
 
 
-def strip_code(text):
-    """Blank out fenced blocks and inline code spans (same length,
-    newlines kept) so example link syntax inside code is not checked
+def strip_non_rendered(text):
+    """Blank out fenced blocks, HTML comments and inline code spans
+    (same length, newlines kept) so link syntax a reader never sees
+    -- an example in code, a commented-out link -- is not checked
     as a real link."""
     def blank(m):
         return "".join("\n" if c == "\n" else " " for c in m.group(0))
-    return CODE_SPAN_RE.sub(blank, FENCE_RE.sub(blank, text))
+    return CODE_SPAN_RE.sub(blank, COMMENT_RE.sub(blank, FENCE_RE.sub(blank, text)))
 
 
 def extract_targets(text):
     """All link targets in a Markdown document, in source order."""
-    text = strip_code(text)
+    text = strip_non_rendered(text)
     found = []
     for m in LINK_RE.finditer(text):
         found.append((m.start(), m.group(1).strip("<>")))

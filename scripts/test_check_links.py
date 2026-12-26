@@ -87,6 +87,18 @@ class CheckTree(unittest.TestCase):
         total, broken, skipped, _ = check_links.check(root)
         self.assertEqual((total, broken, skipped), (1, 0, 1))
 
+    def test_root_absolute_is_broken_not_skipped(self):
+        # /foo resolves against the GitHub domain root, not the repo,
+        # so it 404s even when foo exists in the repo; it must not
+        # hide in the outside-repo skip bucket like ../../releases.
+        root = self.build({
+            "README.md": "[a](/docs/a.md) [b](../../releases)\n",
+            "docs/a.md": "正文\n",
+        })
+        total, broken, skipped, problems = check_links.check(root)
+        self.assertEqual((total, broken, skipped), (2, 1, 1))
+        self.assertIn("/docs/a.md", problems[0])
+
     def test_anchor_and_query_stripped(self):
         root = self.build({
             "README.md": "[a](docs/a.md#节) [b](docs/a.md?raw=1)\n",

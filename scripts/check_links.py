@@ -13,7 +13,10 @@ not a reference definition -- though a real link inside the note
 still counts). External URLs (any scheme:, protocol-relative //host)
 are not fetched. Links that resolve outside the repo root (e.g.
 ../../releases, which GitHub resolves against the repository page)
-are reported as skipped, not broken.
+are reported as skipped, not broken. A root-absolute target (/foo)
+is different: GitHub resolves it against the domain root, so it
+404s no matter what the repo contains -- that is broken, and must
+not hide in the outside-repo skip bucket.
 
 Exit code 0 = no broken links; 1 = broken links found (each printed).
 """
@@ -79,6 +82,12 @@ def check(root):
                 if not target:
                     continue
                 total += 1
+                if target.startswith("/"):
+                    broken += 1
+                    problems.append(
+                        f"{os.path.relpath(path, root)} -> {url} "
+                        "(root-absolute, 404s on GitHub)")
+                    continue
                 resolved = os.path.normpath(os.path.join(dirpath, target))
                 if os.path.commonpath([resolved, root]) != root:
                     skipped += 1  # GitHub-relative (e.g. ../../releases)

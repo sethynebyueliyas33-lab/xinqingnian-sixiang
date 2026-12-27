@@ -24,6 +24,13 @@ class ExtractTargets(unittest.TestCase):
         self.assertEqual(check_links.extract_targets(text),
                          ["docs/a.md", "img/p.png"])
 
+    def test_balanced_parens_in_bare_target(self):
+        # Filenames like a_(1).md are legal bare targets; truncating
+        # at the inner ")" would report a live link as broken.
+        text = "[a](docs/a_(1).md) [b](docs/b.md (标题))"
+        self.assertEqual(check_links.extract_targets(text),
+                         ["docs/a_(1).md", "docs/b.md"])
+
     def test_single_quoted_and_paren_titles(self):
         text = "[a](docs/a.md '标题') [b](docs/b.md (标题))"
         self.assertEqual(check_links.extract_targets(text),

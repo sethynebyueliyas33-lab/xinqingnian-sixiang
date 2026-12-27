@@ -26,8 +26,13 @@ import sys
 import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# A bare target may contain one level of balanced parentheses
+# (CommonMark allows it, and filenames like a_(1).md occur): stopping
+# at the first ")" would truncate the target and report a live link
+# as broken.
 LINK_RE = re.compile(
-    r"\]\((<[^>]+>|[^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\)")
+    r"\]\((<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)"
+    r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\)")
 # (?!\^): [^1]: ... is a footnote definition, not a link reference.
 REF_RE = re.compile(r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(<[^>]+>|\S+)", re.M)
 HTML_RE = re.compile(r"""<(?:a|img|link|source)\b[^>]*?\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)

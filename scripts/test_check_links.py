@@ -24,6 +24,19 @@ class ExtractTargets(unittest.TestCase):
         self.assertEqual(check_links.extract_targets(text),
                          ["docs/a.md", "img/p.png"])
 
+    def test_raw_html_media_and_form_targets(self):
+        # A renamed file referenced only from video/form/object/cite
+        # markup would 404 silently if only a/img href/src were checked.
+        text = ('<video src="v.mp4"></video> <audio src=\'a.mp3\'></audio> '
+                '<form action="go.md"></form> '
+                '<button formaction="btn.md">x</button> '
+                '<object data="o.pdf"></object> '
+                '<blockquote cite="q.md">x</blockquote> '
+                '<iframe src="frame.md"></iframe>')
+        self.assertEqual(check_links.extract_targets(text),
+                         ["v.mp4", "a.mp3", "go.md", "btn.md", "o.pdf",
+                          "q.md", "frame.md"])
+
     def test_balanced_parens_in_bare_target(self):
         # Filenames like a_(1).md are legal bare targets; truncating
         # at the inner ")" would report a live link as broken.

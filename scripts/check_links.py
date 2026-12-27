@@ -3,9 +3,10 @@
 
 Every relative link in every .md file must resolve to a file inside
 the repo. Covered forms: inline [text](target) / ![alt](target),
-reference definitions [id]: target, and raw HTML href=/src= targets
-(a renamed file referenced only from HTML would otherwise 404
-silently). Link syntax inside fenced code blocks or inline code
+reference definitions [id]: target, and raw HTML targets
+(href=/src=, plus form action=, button/input formaction=, object
+data=, and blockquote/q/del/ins cite= -- a renamed file referenced
+only from one of those would otherwise 404 silently). Link syntax inside fenced code blocks or inline code
 spans is an example, not a link, and is ignored; the same goes for
 link syntax inside HTML comments (commented out, so no reader sees
 it) and for footnote definitions ([^1]: note text is a footnote,
@@ -35,7 +36,21 @@ LINK_RE = re.compile(
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\)")
 # (?!\^): [^1]: ... is a footnote definition, not a link reference.
 REF_RE = re.compile(r"^\s{0,3}\[(?!\^)[^\]]+\]:\s*(<[^>]+>|\S+)", re.M)
-HTML_RE = re.compile(r"""<(?:a|img|link|source)\b[^>]*?\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+# Raw HTML targets by tag: which attribute carries the reference.
+# Scanned per tag so a tag carrying two references (input src= plus
+# formaction=) yields both, not just the first.
+HTML_ATTRS = {
+    "a": {"href"}, "area": {"href"}, "link": {"href"},
+    "img": {"src"}, "source": {"src"}, "video": {"src"},
+    "audio": {"src"}, "iframe": {"src"}, "embed": {"src"},
+    "track": {"src"}, "input": {"src", "formaction"},
+    "form": {"action"}, "button": {"formaction"},
+    "object": {"data"},
+    "blockquote": {"cite"}, "q": {"cite"}, "del": {"cite"},
+    "ins": {"cite"},
+}
+TAG_RE = re.compile(r"<([a-z][a-z0-9]*)\b[^>]*>", re.I)
+ATTR_RE = re.compile(r"""\b(href|src|action|formaction|data|cite)\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
 SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 FENCE_RE = re.compile(r"^([ ]{0,3})(`{3,}|~{3,})[^\n]*\n"
                       r"(?:.*?^\1\2[ ]*$|.*\Z)", re.M | re.S)
@@ -61,8 +76,14 @@ def extract_targets(text):
         found.append((m.start(), m.group(1).strip("<>")))
     for m in REF_RE.finditer(text):
         found.append((m.start(), m.group(1).strip("<>")))
-    for m in HTML_RE.finditer(text):
-        found.append((m.start(), m.group(1) if m.group(1) is not None else m.group(2)))
+    for tag in TAG_RE.finditer(text):
+        allowed = HTML_ATTRS.get(tag.group(1).lower())
+        if not allowed:
+            continue
+        for attr in ATTR_RE.finditer(tag.group(0)):
+            if attr.group(1).lower() in allowed:
+                value = attr.group(2) if attr.group(2) is not None else attr.group(3)
+                found.append((tag.start() + attr.start(), value))
     return [url for _, url in sorted(found)]
 
 
